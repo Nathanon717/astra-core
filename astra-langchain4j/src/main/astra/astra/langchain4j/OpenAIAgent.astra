@@ -1,0 +1,17 @@
+package astra.langchain4j;
+
+import astra.langchain4j.OpenAI;
+
+agent OpenAIAgent {
+    module OpenAI model;
+
+    rule +!initialize(string key) {
+        model.loadApiKeyFromFile(key);
+        model.initialize();
+    }
+
+    rule +!initialize(string key, list params) {
+        model.loadApiKeyFromFile(key);
+        model.initialize(params);
+    }
+}

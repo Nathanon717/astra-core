@@ -1,0 +1,12 @@
+import astra.unit.*;
+
+agent FIPARequestTests extends astra.unit.ASTRAUnitTest, astra.protocol.FipaRequest {
+    rule +!test_request(TestSuite suite) {
+        system.createAgent("opp", "HelloResponder");
+
+        !request_action("opp", hello());
+
+        system.terminateAgent("opp");
+        UT.success(suite);
+    }
+}

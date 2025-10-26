@@ -1,0 +1,83 @@
+package astra.protocol;
+
+agent FipaRequest {
+    module System system;
+    module Console console;
+    
+    types fr {
+        formula action(funct);
+        formula success(funct, funct);
+    }
+    
+    //***********************************************************************************
+    // Participant Rules
+    //***********************************************************************************
+    goal +!monitor_action_requests() <: false {
+        rule @message(request, string sender, action(funct act)) {
+            // console.println("received request: " + act);
+            !evaluate_request(sender, act, boolean result);
+            if (result == true) {
+                // console.println("before agree");
+                send(agree, sender, action(act));
+                // console.println("before try");
+                try {
+                    // console.println("before execute");
+                    !execute_request(sender, act, funct outcome, boolean result2);
+                    // console.println("result2: " + result2);
+                    if (result2 == true) {
+                        send(inform, sender, success(act, outcome));
+                    } else {
+                        send(failure, sender, action(act));
+                    }
+                } recover {
+                    send(failure, sender, action(act));
+                }
+            } else {
+                send(refuse, sender, action(act));
+            }
+        }
+    }
+
+    rule +!evaluate_request(string name, funct act, boolean result) {
+        result = false;
+    }
+    
+    rule +!execute_request(string name, funct act, funct outcome, boolean result) {
+        outcome = null_outcome();
+        result = false;
+    }
+
+    //***********************************************************************************
+    // Initiator Rules
+    //***********************************************************************************
+    goal +!request_action(string target, funct act) <: false {
+        body {
+            // console.println("sending request: " + act);
+            send(request, target, action(act));
+        }
+        
+        rule @message(agree, target, action(act)) {
+            !agreed_request(act);
+        }
+        
+        rule @message(refuse, target, action(act)) {
+            !failed_request(act);
+            done;
+        }
+        
+        rule @message(failure, target, action(act)) {
+            system.fail();
+        }
+        
+        rule @message(inform, target, success(act, funct outcome)) {
+            !succeeded_request(act, outcome);
+            done;
+        }
+    }
+    
+    rule +!agreed_request(funct act) {}
+    
+    rule +!failed_request(funct act) {}
+    
+    rule +!succeeded_request(funct act, funct outcome) {}
+}

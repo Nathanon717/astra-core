@@ -1,0 +1,10 @@
+package astra.langchain4j;
+
+agent GeminiAgent {
+    module Gemini model;
+
+    rule +!initialize(string key) {
+        model.loadApiKeyFromFile(key);
+        model.initialize();
+    }
+}

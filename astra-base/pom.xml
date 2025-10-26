@@ -1,0 +1,133 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+		 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+		 xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<groupId>com.astralanguage</groupId>
+	<artifactId>astra-base</artifactId>
+
+	<name>${project.groupId}:${project.artifactId}</name>
+	<description>Base project for ASTRA applications</description>
+	<url>https://astralanguage.com</url>
+	<version>2.0.7</version>
+	<packaging>pom</packaging>
+
+	<licenses>
+		<license>
+			<name>MIT License</name>
+			<url>http://www.opensource.org/licenses/mit-license.php</url>
+		</license>
+	</licenses>
+
+	<developers>
+		<developer>
+			<name>Rem Collier</name>
+			<email>rem.collier@ucd.ie</email>
+			<organization>University College Dublin</organization>
+			<organizationUrl>http://www.ucd.ie</organizationUrl>
+		</developer>
+	</developers>
+
+	<scm>
+      <!-- Should be format scm:git:git or scm:git:https -->
+      <connection>scm:git:https://gitlab.com/astra-language/astra-core.git</connection>
+      <developerConnection>scm:git:git@gitlab.com:astra-language/astra-core.git</developerConnection>
+      <url>https://gitlab.com/astra-language/astra-core/-/tree/master/astra-base</url>
+    </scm>
+    
+    <parent>
+		<groupId>com.astralanguage</groupId>
+		<artifactId>astra-core</artifactId>
+		<version>2.0.7</version>
+	</parent>
+
+    <properties>
+        <astra.main>Main</astra.main>
+        <astra.name>main</astra.name>
+    </properties>
+    
+    <dependencies>
+        <dependency>
+            <groupId>com.astralanguage</groupId>
+            <artifactId>astra-interpreter</artifactId>
+            <version>2.0.7</version>
+        </dependency>
+        <dependency>
+            <groupId>com.astralanguage</groupId>
+            <artifactId>astra-apis</artifactId>
+            <version>2.0.7</version>
+        </dependency>
+        <dependency>
+            <groupId>com.astralanguage</groupId>
+            <artifactId>astra-compiler</artifactId>
+            <version>2.0.7</version>
+        </dependency>
+    </dependencies>
+
+ 	<build>
+        <resources>
+			<resource>
+				<directory>src/main/astra</directory>
+				<includes>
+					<include>**/*.astra</include>
+				</includes>
+			</resource>
+			<resource>
+				<directory>src/test/astra</directory>
+				<includes>
+					<include>**/*.astra</include>
+				</includes>
+			</resource>
+            <resource>
+                <directory>src/main/java</directory>
+                <includes>
+                    <include>**/*.htm</include>
+                    <include>**/*.html</include>
+                </includes>
+            </resource>
+        </resources>
+        <defaultGoal>clean compile astra:deploy</defaultGoal>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>com.astralanguage</groupId>
+                    <artifactId>astra-maven-plugin</artifactId>
+                    <version>2.0.7</version>
+                    <configuration>
+                        <mainClass>${astra.main}</mainClass>
+                        <mainName>${astra.name}</mainName>
+                    </configuration>
+                    <executions>
+                        <execution>
+                            <id>astra.compile</id>
+                            <phase>compile</phase>
+                            <goals>
+                                <goal>compile</goal>
+                            </goals>
+                        </execution>
+                        <execution>
+                            <id>astra.test</id>
+                            <phase>test-compile</phase>
+                            <goals>
+                                <goal>testCompile</goal>
+                            </goals>
+                        </execution>
+                        <execution>
+                            <id>astra.testrun</id>
+                            <phase>test</phase>
+                            <goals>
+                                <goal>test</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+        <plugins>
+            <plugin>
+                <groupId>com.astralanguage</groupId>
+                <artifactId>astra-maven-plugin</artifactId>
+                <version>2.0.7</version>
+            </plugin>
+        </plugins>
+    </build>
+</project>

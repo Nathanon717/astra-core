@@ -1,0 +1,30 @@
+image: maven:3.8.3-openjdk-17
+#Java version upgraded for langchain4j integration
+#image: maven:3.6-jdk-11
+
+# workflow:
+#   rules:
+#     - if: '$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "master"'
+    
+variables:
+  MAVEN_CLI_OPTS: "-s ci_settings.xml --batch-mode"
+  MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
+
+cache:
+  paths:
+    - .m2/repository/
+    - target/
+
+stages:
+  - deploy
+
+deploy:
+  stage: deploy
+  before_script:
+    - gpg --version
+    - gpg --import --batch --yes $GPG_SECRET_KEY
+    - gpg --list-secret-keys
+  script:
+    - mvn $MAVEN_CLI_OPTS clean deploy -P central
+  only:
+    - master

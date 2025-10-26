@@ -1,0 +1,14 @@
+agent HelloResponder extends astra.protocol.FipaRequest {
+    initial !monitor_action_requests();
+
+    rule +!evaluate_request(string name, hello(), boolean result) {
+        result = true;
+    }
+    
+    rule +!execute_request(string name, hello(), funct outcome, boolean result) {
+        console.println("Hello, " + name);
+        outcome = null_outcome();
+        result = true;
+    }
+
+}

@@ -1,0 +1,29 @@
+<settings xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.1.1 http://maven.apache.org/xsd/settings-1.1.1.xsd"
+xmlns="http://maven.apache.org/SETTINGS/1.1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <!-- <mirrors>
+        <mirror>
+            <id>insecure-repo</id>
+            <mirrorOf>org.jacamo</mirrorOf>
+            <url>http://jacamo.sourceforge.net/maven2/</url>
+            <blocked>false</blocked>
+        </mirror>
+    </mirrors> -->
+    <servers>
+        <server>
+            <id>central</id>
+            <username>${env.MAVEN_REPO_USER}</username>
+            <password>${env.MAVEN_REPO_PASS}</password>
+        </server>
+        <server>
+            <id>mams-cartago</id>
+            <configuration>
+            <httpHeaders>
+                <property>
+                <name>Job-Token</name>
+                <value>${env.CI_JOB_TOKEN}</value>
+                </property>
+            </httpHeaders>
+            </configuration>
+        </server>
+    </servers>
+</settings>

@@ -1,0 +1,104 @@
+package astra;
+
+import com.github.dockerjava.api.model.Container;
+import com.github.dockerjava.api.model.Image;
+import com.github.dockerjava.api.model.AuthConfig;
+import com.github.dockerjava.api.model.HostConfig;
+
+agent Docker {
+    module Console console;
+    module System S;
+    module astra.docker.Docker docker;
+    module ObjectAccess oa;
+    module astra.docker.Credentials credentials;
+
+    types docker {
+        formula local(string);
+        formula image(string);
+        formula container(string, string);
+        formula binding(string, string);
+        formula username(string, string);
+        formula repository(string, string);
+        formula authConfig(string, AuthConfig);
+        formula volume(string, string, string);
+        formula cmd(string, list);
+        // formula cmd(string, []);
+        formula environment(string, string, string);
+        formula value(string, string, string);
+    }
+
+    // write inference rule for a container...
+    inference local(string name) :- docker.isLocal(name);
+    inference container(string name, string id) :- docker.hasContainer(name, id);
+
+    rule +?local(string name) : authConfig(name, AuthConfig authConfig) {
+        console.println("pulling (authenticated): " + name);
+        docker.pull(authConfig, name);
+    }
+
+    /**
+     * If the image is on a authenticated repository, attempt to set up credentials (so the above
+     * rule will trigger)
+     */
+    rule +?local(string name) : repository(name, string repository) & username(name, string username) {
+        console.println("CHECKING CREDENTIALS...");
+        AuthConfig authConfig = docker.createAuthConfig(
+            repository,
+            username,
+            credentials.getPasskey(repository, username)
+        );
+
+        docker.auth(authConfig);
+        +authConfig(name, authConfig);
+        ?local(name);
+    }
+
+    rule +?local(string name) {
+        console.println("pulling: " + name);
+        docker.pull(name);
+    }
+
+    rule +!container(string name, string id) : image(name) {
+        console.println("DEPLOYING: " + name);
+        ?local(name);
+
+        // Add and specified port bindings...
+        HostConfig hostConfig = docker.createHostConfig();
+        foreach(binding(name, string binding)) {
+            console.println("\tADDING PORT BINDING: " + binding);
+            docker.addPortBinding(hostConfig, binding);
+        }
+
+        foreach(volume(name, string bindPath, string volumePath)) {
+            console.println("\tADDING SHARED VOLUME: " + volumePath);
+            docker.addVolume(hostConfig, volumePath, bindPath);
+        }
+        list envs = [];
+        foreach(environment(name, string key, string type) & value(name, key, string value)) {
+            console.println("\tADDING ENV: " + key + "=" + value);
+            envs = envs + [key+"="+value];
+        }
+
+        if (cmd(name, list cmd)) {
+            console.println("\tADDING CMD: " + cmd);
+            id = docker.createContainer(name, hostConfig, envs, cmd);
+        } else {
+            id = docker.createContainer(name, hostConfig, envs);
+        }
+        docker.startContainer(id);
+        console.println("\tIMAGE ID: " + id);
+
+        +container(name, id);
+    }
+
+    rule +!parseImageList(string type, []) {}
+
+    rule +!parseImageList(string type, [string H | list T]) {
+        !handleImage(type, H);
+        !parseImageList(type, T);
+    }
+
+    rule +!handleImage(string type, string H) {
+        console.println("DEFAULT["+type+"]: " + H);
+    }
+}

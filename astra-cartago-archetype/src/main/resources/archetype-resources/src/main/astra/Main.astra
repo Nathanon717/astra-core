@@ -1,0 +1,10 @@
+agent Main {
+    module Cartago cartago;
+    
+    rule +!main(list args) {
+		cartago.startService();
+		cartago.link();
+
+        cartago.println("Hello World, ASTRA-CArtAgO");
+    }
+}

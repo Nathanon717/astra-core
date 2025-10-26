@@ -1,0 +1,316 @@
+package astra.eis;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.Map.Entry;
+import java.util.Queue;
+
+import astra.core.Agent;
+import astra.formula.Formula;
+import astra.formula.Predicate;
+import astra.reasoner.Queryable;
+import astra.term.Funct;
+import astra.term.ListTerm;
+import astra.term.Primitive;
+import astra.term.Term;
+import eis.PerceptUpdate;
+import eis.exceptions.ActException;
+import eis.exceptions.NoEnvironmentException;
+import eis.iilang.Function;
+import eis.iilang.Identifier;
+import eis.iilang.Numeral;
+import eis.iilang.Parameter;
+import eis.iilang.ParameterList;
+import eis.iilang.Percept;
+import eis.iilang.TruthValue;
+
+public class EISAgent implements Queryable {
+	Agent agent;
+	EISService service;
+	String defaultEntity;
+	Map<String, EISBeliefBase> beliefSets = new HashMap<String, EISBeliefBase>();
+	
+	private Object lastAction;
+	
+	public String toString() {
+		return service.getJarFile() + "->" + agent.name();
+	}
+	
+	public class EISBeliefBase {
+		Primitive<String> pid;
+		
+		Map<String, List<Percept>> current = new HashMap<String, List<Percept>>();
+		/**
+		 * The cache is used to speed up matching of beliefs. The cache MUST be
+		 * cleared whenever the percepts change...
+		 */
+		Map<String, List<Formula>> cache = new HashMap<String, List<Formula>>();
+		
+		public EISBeliefBase(String id) {
+			pid = Primitive.newPrimitive(id);
+		}
+		
+		public synchronized List<Formula> getMatchingFormulae(Predicate predicate) {
+			List<Formula> list = cache.get(predicate.predicate());
+			if (list == null) {
+				list = new LinkedList<Formula>();
+				List<Percept> percepts = current.get(predicate.predicate());
+				if (percepts != null) {
+					for (Percept percept : percepts) {
+						list.add(convertToPredicate(percept));
+					}
+				}
+				cache.put(predicate.predicate(), list);
+			}
+			return list;
+		}
+
+		// NOTE: The prior implementation of this method took a collection that
+		//       contained ALL of the percepts of the entity.  since updating to
+		//       v0.7.0, this method now takes a change set (the percepts that
+		//		 should be added/removed).  As a result, the method does not need
+		//       to calculate the changes, it just needs to add the add list to
+		//       the current and remove the remove list from the current...
+		public synchronized void update(PerceptUpdate perceptUpdate) {
+			if (perceptUpdate.isEmpty()) return;
+
+			// Proposed new code
+			for (Percept percept: perceptUpdate.getAddList()) {
+				List<Percept> list = current.get(percept.getName());
+				// Lazy initialization of percept list
+				if (list == null) current.put(percept.getName(), list = new LinkedList<Percept>());
+
+				// If the percept is not already in the list, add it and generate an event...
+				if (!list.contains(percept)) {
+					list.add(percept);
+					if (agent != null) agent.addEvent(new EISEvent(EISEvent.ADDED, pid, convertToFunct(percept)));
+				}
+			}
+
+			for (Percept percept: perceptUpdate.getDeleteList()) {
+				List<Percept> list = current.get(percept.getName());
+				// NOTE: Have to silently ignore mis-matches between percepts due to half-arsed EIS implementation
+				// There is no list (so ignore the percept)
+				if (list == null) continue;
+
+				if (list.remove(percept)) {
+					// If you removed the percept - genate an event...
+					if (agent != null) agent.addEvent(new EISEvent(EISEvent.REMOVED, pid, convertToFunct(percept)));
+				}
+
+				// The list is empty (remove it)
+				if (list.isEmpty()) current.remove(percept.getName());
+			}
+
+			cache.clear();
+		}
+
+		public synchronized void dumpBeliefs() {
+			for(Entry<String, List<Percept>> entry : current.entrySet()) {
+				for (Percept percept : entry.getValue()) {
+					System.err.println(percept.toProlog());
+				}
+			}
+		}
+
+		public List<String> beliefStrings() {
+			LinkedList<String> list = new LinkedList<String>();
+			for(Entry<String, List<Percept>> entry : current.entrySet()) {
+				for(Percept percept : entry.getValue()) {
+					list.add(percept.toProlog());
+				}
+			}
+			return list;
+		}
+	}
+
+	public EISAgent(Agent agent, EISService service) {
+		this.agent = agent;
+		this.service = service;
+		service.registerAgent(this);
+	}
+	
+	public String name() {
+		return agent.name();
+	}
+	
+	private Map<String, PerceptUpdate> perceptBuffer;
+	
+	/**
+	 * Get the next set of perceptions from EIS and update the entity belief bases...
+	 */
+	public void sense() {
+		perceptBuffer = service.collectBeliefs(this);
+	}
+	
+	public void updatePercepts() {
+		try {
+			for (Entry<String, PerceptUpdate> entry : perceptBuffer.entrySet()) {
+				EISBeliefBase base = beliefSets.get(entry.getKey());
+				if (base == null) {
+					beliefSets.put(entry.getKey(), base = new EISBeliefBase(entry.getKey()));
+				}
+				base.update(entry.getValue());
+			}
+			
+		} catch (Throwable th) {
+			System.out.println("Error Sensing...");
+			th.printStackTrace();
+		}
+	}
+	
+	private Funct convertToFunct( Percept percept ) {
+        if ( percept == null ) return null;
+        List<Parameter> parameters = percept.getParameters();
+        Term[] terms = new Term[ parameters.size() ];
+        for ( int i = 0; i < parameters.size(); i++ ) {
+        	terms[ i ] = convertParameter(parameters.get( i ));
+        }
+
+        return new Funct( percept.getName(), terms );
+    }
+
+	private Predicate convertToPredicate( Percept percept ) {
+        if ( percept == null ) return null;
+        List<Parameter> parameters = percept.getParameters();
+        Term[] terms = new Term[ parameters.size() ];
+        for ( int i = 0; i < parameters.size(); i++ ) {
+        	terms[ i ] = convertParameter(parameters.get( i ));
+        }
+
+        return new Predicate( percept.getName(), terms );
+    }
+
+	/**
+	 * Recursively construct a parameter (recursion comes where the parameter
+	 * is a list)
+	 * @param parameter
+	 * @return
+	 */
+	private Term convertParameter(Parameter parameter) {
+        if ( Numeral.class.isInstance( parameter ) ) {
+            return Primitive.newPrimitive( ( (Numeral) parameter ).getValue() );
+        }
+        else if (ParameterList.class.isInstance( parameter )) {
+        	ListTerm list = new ListTerm();
+        	Iterator<Parameter> it = ((ParameterList) parameter).iterator();
+        	while (it.hasNext()) {
+        		list.add(convertParameter(it.next()));
+        	}
+        	return list;
+        }
+        else if (Function.class.isInstance( parameter )) {
+        	Function f = (Function) parameter;
+            Term[] terms = new Term[ f.getParameters().size() ];
+            for ( int i = 0; i < f.getParameters().size(); i++ ) {
+            	terms[ i ] = convertParameter(f.getParameters().get( i ));
+            }
+
+            return new Funct( f.getName(), terms );
+        }
+        else if (TruthValue.class.isInstance( parameter )) {
+            return Primitive.newPrimitive( ( (TruthValue) parameter ).getValue() );
+        }
+        else {
+            return Primitive.newPrimitive( ( (Identifier) parameter ).getValue() );
+        }
+	}
+	
+	public void invoke(String entity, Predicate predicate) throws ActException, NoEnvironmentException {
+		String actionId = null;
+		LinkedList<Parameter> list = new LinkedList<Parameter>();
+
+		actionId = predicate.predicate();
+		for (Term t : predicate.terms()) {
+			Object term = ((Primitive<?>) t).value();
+			if (Number.class.isInstance(term)) {
+				list.add(new Numeral((Number) term));
+			} else {
+				list.add(new Identifier(term.toString()));
+			}
+		}
+		
+		if (!predicate.equals(lastAction)) {
+			lastAction = predicate;
+		}
+
+		// Invoke the action using EIS
+		//KB this used to return a map of percepts but no longer does (in EIS code base)
+		service.performAction(agent.name(), entity, new eis.iilang.Action(actionId, list));
+	}
+	
+	public synchronized void dumpBeliefs() {
+		for(Entry<String, EISBeliefBase> entry : beliefSets.entrySet()) {
+			System.err.println("=============================================== Start of Belief Set for Entity: " + entry.getKey());
+			entry.getValue().dumpBeliefs();
+			System.err.println("=============================================== End of Belief Set for Entity: " + entry.getKey());
+		}
+	}
+	
+	public void addEvent(EISEvent event) {
+		agent.addEvent(event);
+	}
+
+	public boolean associcateEntity(String entity) {
+		boolean result = service.associateEntity(agent.name(), entity);
+		if (result) defaultEntity = entity;
+		return result;
+	}
+	
+	public String defaultEntity() {
+		return defaultEntity;
+	}
+	
+	public boolean defaultEntity(String entity) {
+		if (service.hasAssociatedEntity(agent.name(), entity)) {
+			defaultEntity = entity;
+			return true;
+		}
+		return false;
+	}
+
+	public Map<String, EISBeliefBase> beliefs() {
+		return beliefSets;
+	}
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public void addMatchingFormulae(Queue<Formula> list, Formula formula) {
+		if (formula instanceof EISFormula) {
+			EISFormula f = (EISFormula) formula;
+			
+			String entity = defaultEntity;
+			if (f.entity() != null) {
+				entity = ((Primitive<String>) f.entity()).value();
+			}
+			
+			if (beliefSets.get(entity) != null) {
+				list.addAll(beliefSets.get(entity).getMatchingFormulae(f.predicate()));
+			}
+		} else {
+			System.out.println("Non EIS Formula used: " + formula);
+			System.exit(0);
+		}
+	}
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public Iterator<Formula> iterator(Formula formula) {
+		if (formula instanceof EISFormula) {
+			EISFormula f = (EISFormula) formula;
+			
+			String entity = defaultEntity;
+			if (f.entity() != null) {
+				entity = ((Primitive<String>) f.entity()).value();
+			}
+			
+			if (beliefSets.get(entity) != null) {
+				return beliefSets.get(entity).getMatchingFormulae(f.predicate()).iterator();
+			}
+		}
+		return Queryable.EMPTY_LIST.iterator();
+	}
+}

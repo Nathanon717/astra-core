@@ -1,0 +1,16 @@
+package astra.ui;
+
+agent AstraGUI {
+    module astra.gui.GuiModule gui;
+    module System system;
+
+    initial !gui_init();
+
+    rule +!gui_init() {
+        gui.launch("astra.ui.AstraUI");
+    }
+
+    rule $gui.event("refresh", []) {
+        gui.updateGui("agent-list", system.getAgents());
+    }
+}

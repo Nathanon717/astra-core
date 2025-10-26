@@ -1,0 +1,110 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+		 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+		 xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<groupId>com.astralanguage</groupId>
+	<artifactId>astra-unittest</artifactId>
+	<version>2.0.7</version>
+	<packaging>jar</packaging>
+	<name>${project.groupId}:${project.artifactId}</name>
+	<description>Unit Testing framework for ASTRA</description>
+
+	<licenses>
+		<license>
+			<name>MIT License</name>
+			<url>http://www.opensource.org/licenses/mit-license.php</url>
+		</license>
+	</licenses>
+
+	<developers>
+		<developer>
+			<name>Rem Collier</name>
+			<email>rem.collier@ucd.ie</email>
+			<organization>University College Dublin</organization>
+			<organizationUrl>http://www.ucd.ie</organizationUrl>
+		</developer>
+	</developers>
+
+	<scm>
+      <!-- Should be format scm:git:git or scm:git:https -->
+      <connection>scm:git:https://gitlab.com/astra-language/astra-support.git</connection>
+      <developerConnection>scm:git:git@gitlab.com:astra-language/astra-support.git</developerConnection>
+      <url>https://gitlab.com/astra-language/astra-support/-/tree/master/astra-unittest</url>
+    </scm>
+
+    <properties>
+        <maven.compiler.source>1.8</maven.compiler.source>
+        <maven.compiler.target>1.8</maven.compiler.target>
+    </properties> 
+    
+    <parent>
+        <groupId>com.astralanguage</groupId>
+        <artifactId>astra-core</artifactId>
+        <version>2.0.7</version>
+    </parent>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.reflections</groupId>
+            <artifactId>reflections</artifactId>
+            <version>0.10.2</version>
+            <!-- <version>0.9.12</version> -->
+        </dependency>
+		<dependency>
+			<groupId>com.astralanguage</groupId>
+			<artifactId>astra-interpreter</artifactId>
+			<version>${project.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.astralanguage</groupId>
+			<artifactId>astra-compiler</artifactId>
+			<version>${project.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.astralanguage</groupId>
+			<artifactId>astra-apis</artifactId>
+			<version>${project.version}</version>
+		</dependency>
+	</dependencies>
+	
+    <build>
+        <resources>
+			<resource>
+				<directory>src/main/astra</directory>
+				<includes>
+					<include>**/*.astra</include>
+				</includes>
+			</resource>
+			<resource>
+				<directory>src/test/astra</directory>
+				<includes>
+					<include>**/*.astra</include>
+				</includes>
+			</resource>
+            <resource>
+                <directory>src/main/java</directory>
+                <includes>
+                    <include>**/*.htm</include>
+                    <include>**/*.html</include>
+                </includes>
+            </resource>
+        </resources>
+        <defaultGoal>clean compile astra:deploy</defaultGoal>
+        <plugins>
+			<plugin>
+                <groupId>com.astralanguage</groupId>
+                <artifactId>astra-maven-plugin</artifactId>
+                <version>${project.version}</version>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.4.1</version>
+                <!-- <version>3.0.0</version> -->
+                <configuration>
+                    <mainClass>astra.unit.TestRunner</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
